@@ -1,0 +1,12 @@
+listen: ":8080"
+
+auth:
+  users:
+    alice: "replace-with-your-password"
+
+mounts:
+  - path: /mnt
+    rules:
+      - path: /mnt/private
+        users:
+          - alice

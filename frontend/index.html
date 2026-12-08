@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FancyIndex</title>
+  <script src="./.fancyindex/assets/theme.js"></script>
+  <link rel="stylesheet" href="./.fancyindex/assets/style.css">
+  <script type="module" src="./.fancyindex/assets/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <nav id="breadcrumbs" class="breadcrumbs" aria-label="File path"></nav>
+      <input id="filter" type="search" placeholder="Filter by name" aria-label="Filter by name" disabled>
+      <button id="theme-toggle" type="button" aria-pressed="false" disabled>Dark mode</button>
+    </div>
+  </header>
+  <main class="shell">
+    <section>
+      <div class="directory-header">
+        <h1 id="title" hidden></h1>
+        <p id="summary" class="muted"></p>
+      </div>
+      <div class="file-list">
+        <table aria-label="Directory contents">
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" data-sort="namedirfirst" aria-label="Sort by name">Name</button></th>
+              <th scope="col" class="size"><button type="button" data-sort="size" aria-label="Sort by size">Size</button></th>
+              <th scope="col" class="modified"><button type="button" data-sort="time" aria-label="Sort by modification time">Modified</button></th>
+              <th scope="col" class="row-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="files"></tbody>
+        </table>
+        <p id="status" role="status">Loading directory…</p>
+      </div>
+      <nav id="pages" aria-label="Directory pages" class="pages" hidden>
+        <label class="page-size">Items per page
+          <select id="page-size">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+          </select>
+        </label>
+        <div class="page-links">
+          <a id="page-prev" aria-label="Previous page">‹</a>
+          <span id="page-range" aria-live="polite"></span>
+          <a id="page-next" aria-label="Next page">›</a>
+        </div>
+      </nav>
+    </section>
+    <noscript>Enable JavaScript to browse directories.</noscript>
+  </main>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div id="preview-resize" role="separator" aria-label="Resize preview" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
+    <header class="dialog-header">
+      <h2 id="preview-title"></h2>
+      <a id="preview-download">Download</a>
+      <button id="preview-close" type="button" aria-label="Close preview" autofocus>×</button>
+    </header>
+    <div class="preview-tools" hidden>
+      <button id="preview-find" type="button" aria-expanded="false">Find</button>
+      <button id="preview-wrap" type="button" aria-pressed="false">Wrap</button>
+      <button id="preview-source" type="button" aria-pressed="false">Source mode</button>
+      <form id="preview-search" hidden>
+        <input type="search" aria-label="Find in preview" placeholder="Find in preview">
+        <button type="submit" aria-label="Next match">↓</button>
+        <button type="button" id="preview-search-close" aria-label="Close find">×</button>
+        <output aria-live="polite"></output>
+      </form>
+    </div>
+    <div id="preview-body"></div>
+  </dialog>
+  <section id="transfer" aria-labelledby="transfer-title" hidden>
+    <header class="transfer-header">
+      <h2 id="transfer-title" aria-live="polite">Parallel download</h2>
+      <button id="transfer-toggle" type="button" aria-controls="transfer-details" aria-expanded="true">Minimize</button>
+    </header>
+    <div class="transfer-summary">
+      <p id="transfer-file"></p><strong id="transfer-percent"></strong>
+    </div>
+    <div id="transfer-details">
+      <div class="transfer-body">
+        <span id="transfer-bytes"></span>
+        <progress id="transfer-progress" max="1" aria-label="Download progress"></progress>
+        <p id="transfer-status" role="status"></p>
+      </div>
+      <footer class="transfer-actions">
+        <a id="transfer-direct">Download directly</a>
+        <button id="transfer-action" type="button">Cancel</button>
+      </footer>
+    </div>
+  </section>
+</body>
+</html>

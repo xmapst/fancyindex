@@ -1,15 +1,13 @@
-#docker build --network host --rm -t xmapst/fancyindex:latest -f Dockerfile .
-FROM golang:latest as builder
+FROM golang:latest AS builder
 
 WORKDIR /go/src/fancyindex
 COPY . /go/src/fancyindex
 
-RUN go mod tidy && CGO_ENABLED=0 go build -ldflags "-w -s" -o fancyindex cmd/main.go
-
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-w -s" -o fancyindex ./cmd
 
 FROM alpine:latest
-COPY --from=builder --chmod=0777 /go/src/fancyindex/fancyindex /usr/local/bin/fancyindex
-RUN apk add --no-cache ca-certificates mailcap
+COPY --from=builder --chmod=0755 /go/src/fancyindex/fancyindex /usr/local/bin/fancyindex
 
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/fancyindex"]
+CMD ["--config", "/etc/fancyindex.yaml"]

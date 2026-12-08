@@ -2,78 +2,68 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"flag"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"path"
-	"runtime"
-	"strings"
 	"syscall"
 	"time"
-	
-	_ "github.com/joho/godotenv/autoload"
-	"github.com/kelseyhightower/envconfig"
-	"github.com/sirupsen/logrus"
-	
+
+	"github.com/xmapst/xslog"
+
 	"github.com/xmapst/fancyindex/internal"
 )
 
-var conf = new(internal.Config)
-
 func init() {
-	err := envconfig.Process("", conf)
-	if err != nil {
-		logrus.Fatal(err)
-	}
-	logrus.SetLevel(logrus.DebugLevel)
-	logrus.SetReportCaller(true)
-	logrus.SetFormatter(&logrus.JSONFormatter{
-		TimestampFormat:   time.RFC3339,
-		DisableHTMLEscape: true,
-		CallerPrettyfier: func(frame *runtime.Frame) (function string, file string) {
-			file = fmt.Sprintf("%s:%d", path.Base(frame.File), frame.Line)
-			_f := strings.Split(frame.Function, ".")
-			function = _f[len(_f)-1]
-			return
-		},
-	})
+	xslog.SetLevel(slog.LevelDebug)
 }
 
 func main() {
-	ok, err := internal.PathExists(conf.Root)
+	configFile := flag.String("config", "fancyindex.yaml", "path to the YAML configuration file")
+	flag.Parse()
+
+	if err := run(*configFile); err != nil {
+		slog.LogAttrs(context.Background(), slog.LevelError, "FancyIndex stopped", slog.Any("error", err))
+		os.Exit(1)
+	}
+}
+
+func run(configFile string) error {
+	var conf internal.Config
+	if err := conf.Load(configFile); err != nil {
+		return err
+	}
+
+	handler, err := conf.Handler()
 	if err != nil {
-		logrus.Fatal(err)
+		return err
 	}
-	if !ok {
-		logrus.Fatal("root path not found")
-	}
-	
-	logrus.Infoln("Starting server...")
+
 	srv := &http.Server{
-		Addr: fmt.Sprintf("%s:%s", conf.Addr, conf.Port),
-		// Good practice to set timeouts to avoid Slowloris attacks.
-		WriteTimeout: time.Second * 60,
-		ReadTimeout:  time.Second * 60,
-		IdleTimeout:  time.Second * 60,
-		Handler:      internal.Router(conf), // Pass our instance of gin in.
+		Addr:              conf.Listen,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
-	go func() {
-		logrus.Infof("Server is running on %s", srv.Addr)
-		if err = srv.ListenAndServe(); err != nil {
-			logrus.Error(err)
-		}
-	}()
-	
-	c := make(chan os.Signal, 1)
-	signal.Notify(c, os.Interrupt, syscall.SIGTERM, syscall.SIGKILL)
-	<-c
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*15)
-	defer cancel()
-	err = srv.Shutdown(ctx)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	listener, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
-		logrus.Error(err)
-		os.Exit(255)
+		return err
 	}
-	os.Exit(0)
+	slog.LogAttrs(ctx, slog.LevelInfo, "FancyIndex is listening", slog.String("address", listener.Addr().String()))
+	shutdown := make(chan error, 1)
+	go func() {
+		<-ctx.Done()
+		timeout, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		shutdown <- srv.Shutdown(timeout)
+	}()
+	if err := srv.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return <-shutdown
 }
